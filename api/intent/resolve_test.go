@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -218,10 +219,16 @@ func TestResolveRawAddress(t *testing.T) {
 // some other account.
 func TestResolveRejectsCorruptedAddress(t *testing.T) {
 	valid := keypair.MustRandom().Address()
+	// A replacement that is always different: a random address ends in any
+	// given letter often enough to make a fixed one a flaky test.
+	last := "A"
+	if strings.HasSuffix(valid, last) {
+		last = "B"
+	}
 	corrupted := []string{
-		valid[:len(valid)-1] + "X", // last character changed
-		valid[:len(valid)-1],       // truncated
-		"G" + valid[2:],            // second character dropped
+		valid[:len(valid)-1] + last, // last character changed
+		valid[:len(valid)-1],        // truncated
+		"G" + valid[2:],             // second character dropped
 		"not-an-address",
 		"",
 	}
