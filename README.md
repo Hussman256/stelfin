@@ -158,6 +158,8 @@ descriptions; the essentials:
 | `STELFIN_KMS_KEY`                | these    | Cloud KMS key version that signs as the operator instead. See docs/architecture.md.      |
 | `STELFIN_OPERATOR_ADDRESS`       | No       | Account the KMS key signs for, if not its own (after a rotation).                        |
 | `STELFIN_ASSET_CODE` / `_ISSUER` | Yes      | The asset users transact in (network-specific issuer).                                  |
+| `STELFIN_ANCHOR_DOMAIN`          | No       | Anchor that pays bank accounts (SEP-24). Off when unset. See docs/running-locally.md.   |
+| `STELFIN_ANCHOR_CURRENCY`        | With it  | What bank accounts are paid in, like `iso4217:USD`.                                     |
 | `STELFIN_WEBAUTH_SEED`           | With a chat platform | Signs SEP-10 challenges. Must differ from the treasury seed. Required once Telegram or Discord is configured: without it nobody can link a wallet or a treasury. |
 | `STELFIN_TELEGRAM_BOT_TOKEN`     | No       | Telegram bot token. Required together with the webhook secret.                          |
 | `STELFIN_TELEGRAM_WEBHOOK_SECRET`| No       | Echoed back on every delivery — Telegram does not sign, so this authenticates it. ≥32. stelfin registers the webhook itself at start. |

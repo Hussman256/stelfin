@@ -21,6 +21,7 @@ func TestSlackManifestCoversTheCatalog(t *testing.T) {
 	umbrellaOnly := map[string]bool{
 		"agent-revoke": true, "agent-token": true, "agent-tokens": true,
 		"discard": true, "history": true, "provisioning": true,
+		"payout": true,
 	}
 	if len(declared) > 50 {
 		t.Errorf("manifest declares %d commands; Slack accepts 50", len(declared))
