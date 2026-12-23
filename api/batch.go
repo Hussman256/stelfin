@@ -388,7 +388,7 @@ func (s *Service) proposeBatch(
 		ExpiresAt:   time.Unix(tx.Timebounds().MaxTime, 0).UTC(),
 	})
 	if err != nil {
-		return nil, err
+		return nil, ceilingRefusal(err)
 	}
 	return s.viewOf(ctx, scope, proposal, treasury, tx, described.Description)
 }

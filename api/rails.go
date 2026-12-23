@@ -14,6 +14,7 @@ import (
 
 	"github.com/stelfin/stelfin/internal/money"
 	"github.com/stelfin/stelfin/ledger"
+	"github.com/stelfin/stelfin/ledger/store"
 	"github.com/stelfin/stelfin/settlement"
 )
 
@@ -110,10 +111,12 @@ func (s *Service) writable() error {
 // service when a workspace with no ceiling of its own proposes something
 // absurd.
 //
-// The daily sums are read and compared without a lock, so two proposals racing
-// each other can together exceed a daily ceiling by one payment. That is
-// accepted: every proposal still needs its signatures, and the alternative is
-// serialising every proposal in the deployment behind one row.
+// The daily sums are read and compared here without a lock. The workspace's own
+// daily ceiling is checked again under a per-workspace lock when the proposal is
+// stored, so it holds exactly. The deployment's is not: two proposals racing
+// each other can together exceed it by one payment. That is accepted, since
+// every proposal still needs its signatures and the alternative is serialising
+// every proposal in the deployment.
 func (s *Service) checkSpend(ctx context.Context, org ledger.OrgID, amount money.Stroops) error {
 	policy, err := s.store.SpendPolicyOf(ctx, org)
 	if err != nil {
@@ -147,6 +150,16 @@ func (s *Service) checkSpend(ctx context.Context, org ledger.OrgID, amount money
 		}
 	}
 	return nil
+}
+
+// ceilingRefusal turns the store's refusal under the lock into the same error
+// checkSpend gives, so a reply reads the same whichever of the two caught it.
+func ceilingRefusal(err error) error {
+	var over *store.DailyCeilingError
+	if errors.As(err, &over) {
+		return &CeilingError{Scope: "workspace", Window: "day", Limit: over.Limit, Asked: over.Asked}
+	}
+	return err
 }
 
 // preflight checks that a destination can receive the configured asset, before
