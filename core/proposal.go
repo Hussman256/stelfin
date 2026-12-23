@@ -72,9 +72,16 @@ func (s *Service) pay(ctx context.Context, r *request) error {
 		return r.reply(ctx, "A payment has to be for more than nothing.")
 	}
 	if !settlement.ValidDestination(destination) {
-		return r.reply(ctx,
-			"That destination isn't a Stellar account. It needs to be a G… address, "+
-				"or the M… address an exchange gave you.")
+		saved, found, err := s.savedRecipient(ctx, r, destination)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return r.reply(ctx,
+				"That destination isn't a Stellar account. It needs to be a G… address, "+
+					"the M… address an exchange gave you, or a name you saved with /save.")
+		}
+		destination = saved
 	}
 
 	view, err := s.sender.ProposePayment(ctx, r.scope, api.ProposePaymentParams{
@@ -145,6 +152,22 @@ func (s *Service) pay(ctx context.Context, r *request) error {
 			"/execute %d once it has the weight.%s",
 		view.Proposal.ID, treasuryName(treasury), what,
 		view.Need, view.Have, link, view.Proposal.ID, view.Proposal.ID, policyLine(view)))
+}
+
+// savedRecipient returns the address the speaker saved under name. Their own
+// list and nobody else's: the same name in another member's list may be another
+// account entirely.
+func (s *Service) savedRecipient(ctx context.Context, r *request, name string) (string, bool, error) {
+	list, err := s.store.Beneficiaries(ctx, r.org.ID, r.actor.Ref())
+	if err != nil {
+		return "", false, err
+	}
+	for _, b := range list {
+		if strings.EqualFold(b.Label, name) {
+			return b.Address, true, nil
+		}
+	}
+	return "", false, nil
 }
 
 // overCeilingReply says which limit a proposal ran into and who can change it.
@@ -700,7 +723,10 @@ func (s *Service) proposalCommands() []*command {
 	number := []chat.Option{{Name: "id", Description: "The proposal number", Type: chat.OptString}}
 	payment := []chat.Option{
 		{Name: "amount", Description: "How much", Type: chat.OptString, Required: true},
-		{Name: "to", Description: "The G… account to pay, or an exchange's M… address", Type: chat.OptString, Required: true},
+		{
+			Name: "to", Description: "A G… account, an exchange's M… address, or a name you saved",
+			Type: chat.OptString, Required: true, Autocomplete: true,
+		},
 		{Name: "memo", Description: "A note that goes on chain", Type: chat.OptString},
 		{Name: "treasury", Description: "Which treasury, if there are several", Type: chat.OptString},
 	}
