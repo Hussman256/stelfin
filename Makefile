@@ -65,6 +65,7 @@ check-web: ## Typecheck, lint and build the marketing site
 .PHONY: test-contracts
 test-contracts: ## The Rust contracts, including the negative-auth suite
 	$(CARGO) test --manifest-path contracts/Cargo.toml
+	$(CARGO) test --manifest-path contracts/accounts/Cargo.toml
 
 .PHONY: lint-contracts
 lint-contracts: ## Formatting and clippy warnings in the Rust contracts
@@ -74,6 +75,10 @@ lint-contracts: ## Formatting and clippy warnings in the Rust contracts
 .PHONY: build-contracts
 build-contracts: ## Build the release WASM the committed hashes are taken from
 	@cd contracts && stellar contract build
+
+.PHONY: build-accounts
+build-accounts: ## Build the smart-account spike's WASM (not deployed, no committed hash)
+	@cd contracts/accounts && stellar contract build
 
 .PHONY: test-deploy
 test-deploy: ## Prove the committed WASM hashes are on testnet (needs network)
