@@ -561,9 +561,11 @@ What it does not cover, stated so nobody finds it out:
   address that signed. A signer whose address is linked to no member, or who
   holds a role only through a binding (a Discord role, or being a Telegram
   group's admin), counts as a signer but not as having a role.
-- Payees are matched by exact address. A payment to a muxed `M…` address does
-  not match its account's `G…` entry, so it is treated as unlisted, which errs
-  towards refusing.
+- Payees are matched by account. A payment to a muxed `M…` address is checked
+  as the `G…` account it belongs to: listed if that account is, and held as long.
+  So listing an exchange's account allows every deposit address under it, and
+  the policy cannot tell one customer's from another's. The envelope and the
+  signing page carry the whole `M…` address, beside the account.
 - A contract call the treasury signs (`/invoke`) names no payee and no amount
   the policy can read, so neither the payee list nor the tiers apply to it. The
   contract has to be allowed first (`/contract allow`), which only an admin can do.
