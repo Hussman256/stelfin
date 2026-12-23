@@ -57,6 +57,18 @@ type Config struct {
 	// TreasurySeed is the treasury's secret seed. See the warning on Load.
 	TreasurySeed string
 
+	// KMSKey names a Cloud KMS key version that signs as the operator instead
+	// of TreasurySeed. Exactly one of the two is set.
+	KMSKey string
+	// OperatorAddress is the account the KMS key signs for, when it is not the
+	// key's own — after a rotation. Optional.
+	OperatorAddress string
+	// KMSAPIURL, GoogleCredentialsFile and GCEMetadataHost say how to reach the
+	// service and as whom. All optional.
+	KMSAPIURL             string
+	GoogleCredentialsFile string
+	GCEMetadataHost       string
+
 	// WebAuthSeed signs SEP-10 challenges.
 	//
 	// Optional: without it a deployment simply cannot link addresses, and says
@@ -216,10 +228,8 @@ const MainnetAcknowledgement = "this deployment moves real funds"
 // Load reads configuration from the environment.
 //
 // TreasurySeed is read from an environment variable, which is the weakest
-// acceptable option and only appropriate for testnet. On mainnet the treasury's
-// signing material belongs in an HSM or KMS and should never be materialised in
-// the process — the server takes a signing *function*, so swapping this for a
-// remote signer is a wiring change, not a redesign.
+// acceptable option and only appropriate for testnet. On mainnet set KMSKey
+// instead, so the operator's key is never materialised in the process.
 func Load() (*Config, error) { return load(os.Getenv) }
 
 // load is Load with the environment lookup passed in, so a test can record
@@ -265,11 +275,18 @@ func load(getenv func(string) string) (*Config, error) {
 		// contract call is simulated against.
 		SorobanRPCURL:      strings.TrimSpace(getenv("STELFIN_SOROBAN_RPC_URL")),
 		SorobanStartLedger: optLedger("STELFIN_SOROBAN_START_LEDGER"),
-		TreasurySeed:       req("STELFIN_TREASURY_SEED"),
-		WebAuthSeed:        strings.TrimSpace(getenv("STELFIN_WEBAUTH_SEED")),
-		RelaySeed:          strings.TrimSpace(getenv("STELFIN_RELAY_SEED")),
-		AssetCode:          opt("STELFIN_ASSET_CODE", "USDC"),
-		AssetIssuer:        req("STELFIN_ASSET_ISSUER"),
+		TreasurySeed:       strings.TrimSpace(getenv("STELFIN_TREASURY_SEED")),
+		KMSKey:             strings.TrimSpace(getenv("STELFIN_KMS_KEY")),
+		OperatorAddress:    strings.TrimSpace(getenv("STELFIN_OPERATOR_ADDRESS")),
+		KMSAPIURL:          strings.TrimSpace(getenv("STELFIN_KMS_API_URL")),
+
+		GoogleCredentialsFile: strings.TrimSpace(getenv("GOOGLE_APPLICATION_CREDENTIALS")),
+		GCEMetadataHost:       strings.TrimSpace(getenv("GCE_METADATA_HOST")),
+
+		WebAuthSeed: strings.TrimSpace(getenv("STELFIN_WEBAUTH_SEED")),
+		RelaySeed:   strings.TrimSpace(getenv("STELFIN_RELAY_SEED")),
+		AssetCode:   opt("STELFIN_ASSET_CODE", "USDC"),
+		AssetIssuer: req("STELFIN_ASSET_ISSUER"),
 
 		TelegramBotToken:      strings.TrimSpace(getenv("STELFIN_TELEGRAM_BOT_TOKEN")),
 		TelegramWebhookSecret: strings.TrimSpace(getenv("STELFIN_TELEGRAM_WEBHOOK_SECRET")),
@@ -363,6 +380,10 @@ func load(getenv func(string) string) (*Config, error) {
 	}
 	c.ShutdownGrace = grace
 
+	if strings.TrimSpace(getenv("STELFIN_TREASURY_SEED")) == "" &&
+		strings.TrimSpace(getenv("STELFIN_KMS_KEY")) == "" {
+		missing = append(missing, "STELFIN_TREASURY_SEED or STELFIN_KMS_KEY")
+	}
 	if len(missing) > 0 {
 		// All of them at once: a deployment is fixed in one pass rather than
 		// one restart per variable.
@@ -440,7 +461,7 @@ func (c *Config) validate() error {
 		// The settled decision this implements: an operator key read from the
 		// environment does not start against the public network unless the
 		// operator has said, deliberately, that it should.
-		if c.MainnetAck != MainnetAcknowledgement {
+		if c.TreasurySeed != "" && c.MainnetAck != MainnetAcknowledgement {
 			return fmt.Errorf(
 				"config: STELFIN_NETWORK is public, and this deployment's operator key is "+
 					"read from the environment. Set STELFIN_MAINNET_ACK to %q to start anyway",
@@ -489,14 +510,26 @@ func (c *Config) validate() error {
 				ed25519.PublicKeySize)
 		}
 	}
-	if !strkey.IsValidEd25519SecretSeed(c.TreasurySeed) {
+	switch {
+	case c.TreasurySeed == "" && c.KMSKey == "":
+		return errors.New("config: set STELFIN_TREASURY_SEED or STELFIN_KMS_KEY")
+	case c.TreasurySeed != "" && c.KMSKey != "":
+		return errors.New(
+			"config: STELFIN_TREASURY_SEED and STELFIN_KMS_KEY are both set; the operator has one key")
+	case c.TreasurySeed != "" && !strkey.IsValidEd25519SecretSeed(c.TreasurySeed):
 		return errors.New("config: STELFIN_TREASURY_SEED is not a valid Stellar secret seed")
+	case c.OperatorAddress != "" && c.KMSKey == "":
+		return errors.New("config: STELFIN_OPERATOR_ADDRESS only applies with STELFIN_KMS_KEY")
+	case c.OperatorAddress != "" && !strkey.IsValidEd25519PublicKey(c.OperatorAddress):
+		return errors.New("config: STELFIN_OPERATOR_ADDRESS is not a valid Stellar address")
+	case c.KMSAPIURL != "" && !secureOrLocal(c.KMSAPIURL):
+		return errors.New("config: STELFIN_KMS_API_URL must be https — an access token is sent to it")
 	}
 	if c.WebAuthSeed != "" {
 		if !strkey.IsValidEd25519SecretSeed(c.WebAuthSeed) {
 			return errors.New("config: STELFIN_WEBAUTH_SEED is not a valid Stellar secret seed")
 		}
-		if c.WebAuthSeed == c.TreasurySeed {
+		if c.TreasurySeed != "" && c.WebAuthSeed == c.TreasurySeed {
 			return errors.New(
 				"config: STELFIN_WEBAUTH_SEED must not be the treasury key — it signs " +
 					"attacker-chosen material and is the one key here that cannot go " +
