@@ -104,6 +104,9 @@ type Config struct {
 	// this deployment has only classic treasuries.
 	Treasuries *ContractTreasuryConfig
 
+	// Screening is the sanctions list every payee is checked against. Nil
+	// means screening is off.
+	Screening *ScreeningList
 	// Anchor pays out to bank accounts. Nil means payouts are not offered.
 	Anchor *anchor.Client
 }
@@ -216,6 +219,10 @@ func (s *Service) PrepareSend(ctx context.Context, scope Scope, turns []string) 
 
 	destination, err := s.resolver.Resolve(ctx, scope.Org, scope.OwnerRef, grounded)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := s.screen(destination.Address); err != nil {
 		return nil, err
 	}
 

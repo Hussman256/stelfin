@@ -321,6 +321,10 @@ func (s *Service) proposeBatch(
 	for _, row := range batch.Rows {
 		destinations = append(destinations, row.Destination)
 	}
+	// Every row, before there is anything for a signer to see.
+	if err := s.screen(destinations...); err != nil {
+		return nil, err
+	}
 	if err := s.checkPayees(ctx, scope, treasury, destinations); err != nil {
 		return nil, err
 	}

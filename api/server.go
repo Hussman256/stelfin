@@ -857,6 +857,11 @@ func (s *Server) writeError(w http.ResponseWriter, r *http.Request, err error) {
 		http.Error(w, "not found", http.StatusNotFound)
 	case errors.Is(err, store.ErrProposalClosed), errors.Is(err, store.ErrProposalAlreadyOpen):
 		http.Error(w, "this proposal is no longer open", http.StatusConflict)
+	case errors.As(err, new(*PayeeScreenedError)):
+		http.Error(w, "this payee is on the sanctions list and cannot be paid",
+			http.StatusUnprocessableEntity)
+	case errors.Is(err, ErrScreeningUnavailable):
+		http.Error(w, "the sanctions list cannot be used right now", http.StatusServiceUnavailable)
 	case errors.Is(err, ErrQuoteExpired):
 		http.Error(w, "the anchor's quote for this payout has expired; start it again",
 			http.StatusConflict)

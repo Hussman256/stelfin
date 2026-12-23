@@ -264,6 +264,15 @@ func Run(log *slog.Logger) error {
 		return err
 	}
 
+	var screening *api.ScreeningList
+	if cfg.SanctionsList != "" {
+		screening, err = api.NewScreeningList(cfg.SanctionsList, cfg.SanctionsMaxAge)
+		if err != nil {
+			return err
+		}
+		log.Info("payee screening is on", "max_age", cfg.SanctionsMaxAge)
+	}
+
 	var payer *anchor.Client
 	if cfg.AnchorDomain != "" {
 		// The anchor sign-in still signs with the seed, which a key service
@@ -307,6 +316,7 @@ func Run(log *slog.Logger) error {
 			Connectors:    connectors,
 			ContractCalls: cfg.ContractCalls,
 			Treasuries:    treasuries,
+			Screening:     screening,
 			Anchor:        payer,
 		})
 	if err != nil {
