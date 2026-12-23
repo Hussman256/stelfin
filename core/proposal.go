@@ -7,12 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/stellar/go-stellar-sdk/strkey"
-
 	"github.com/stelfin/stelfin/api"
 	"github.com/stelfin/stelfin/chat"
 	"github.com/stelfin/stelfin/internal/money"
 	"github.com/stelfin/stelfin/ledger/store"
+	"github.com/stelfin/stelfin/settlement"
 )
 
 // approveLinkLifetime bounds how long an approver's link is usable.
@@ -72,9 +71,10 @@ func (s *Service) pay(ctx context.Context, r *request) error {
 	if amount <= 0 {
 		return r.reply(ctx, "A payment has to be for more than nothing.")
 	}
-	if !strkey.IsValidEd25519PublicKey(destination) {
+	if !settlement.ValidDestination(destination) {
 		return r.reply(ctx,
-			"That destination isn't a Stellar account. It needs to be a G… address.")
+			"That destination isn't a Stellar account. It needs to be a G… address, "+
+				"or the M… address an exchange gave you.")
 	}
 
 	view, err := s.sender.ProposePayment(ctx, r.scope, api.ProposePaymentParams{
@@ -601,7 +601,7 @@ func (s *Service) proposalCommands() []*command {
 	number := []chat.Option{{Name: "id", Description: "The proposal number", Type: chat.OptString}}
 	payment := []chat.Option{
 		{Name: "amount", Description: "How much", Type: chat.OptString, Required: true},
-		{Name: "to", Description: "The G… account to pay", Type: chat.OptString, Required: true},
+		{Name: "to", Description: "The G… account to pay, or an exchange's M… address", Type: chat.OptString, Required: true},
 		{Name: "memo", Description: "A note that goes on chain", Type: chat.OptString},
 		{Name: "treasury", Description: "Which treasury, if there are several", Type: chat.OptString},
 	}

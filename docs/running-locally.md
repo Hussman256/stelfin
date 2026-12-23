@@ -165,7 +165,7 @@ bot's replies open somebody else's page.
 | anyone | `/link G…` | A link to a page where they sign a challenge proving the address is theirs. |
 | an admin | `/grant 12 approver` | Member #12 gets a role. Roles: observer, proposer, approver, admin. On Discord, pick the person instead. A role decides what the bot offers somebody, never whether their signature counts. Approvers are also who the first voters are in a treasury made with `/create_treasury`. |
 | an admin | `/link_treasury G…` | A link to a page where the account's signers prove control, with the weight a payment needs. |
-| a proposer | `/pay 250 to G… march invoice` | A proposal, and their own link to sign it. |
+| a proposer | `/pay 250 to G… march invoice` | A proposal, and their own link to sign it. An exchange's muxed `M…` deposit address works too. |
 | any signer | `/approve` | Their own link to sign the open proposal. |
 | anyone with a role | `/execute` | Submits it, once it has the signatures. |
 | whoever made it, or an admin | `/cancel` | Withdraws the open proposal. One account holds one at a time, so this is how a mistyped one is taken back. |
