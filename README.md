@@ -215,7 +215,7 @@ DAO is created on demand and recorded in Postgres, not here.
 | Contract             | WASM hash                                                          | Upload                                                                                                              |
 | -------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | `dao_treasury`       | `e229a1d4f0fcbe5deb9abb78ed99db0c186a4254d15bf62c04e0727d9e64d14a` | [tx](https://stellar.expert/explorer/testnet/tx/16d9f08e497f778845b46e12a1d378ef573a5109912aebfa653984ad1387bc04) |
-| `connector_registry` | `903898770dba6b113fb7f60c3f81cc430d3492613ba876993829be952b10d25e` | [tx](https://stellar.expert/explorer/testnet/tx/66eaf4fd5ea8e721ed734373b39a174fad96db8854df9d3963ecae905835d501) |
+| `connector_registry` | `6cad0c30c52b95babaa4f84aa40df1418459b901acbaed57cbb3937d415bf3cf` | [tx](https://stellar.expert/explorer/testnet/tx/5d0ceaff2c884b2568c7806243d16e2b407ab2517c921e9d5bbebda587d6cf58) |
 
 Those hashes are not taken on trust. `contracts/deployments.json` is embedded in
 the binary, one test rebuilds both contracts and checks the hashes match this
@@ -223,9 +223,16 @@ source, and `go test -tags=integration ./contracts/` reads the contract-code
 entry back off the network and hashes what it returns. The last of those cannot
 pass unless the upload really happened.
 
+Both hashes are built with rustc `1.97.1` (`contracts/rust-toolchain.toml`) and
+`stellar` CLI `25.2.0` (`STELLAR_CLI_VERSION` in the `Makefile`); the WASM on
+testnet names those same versions in its own metadata. Any other compiler or CLI
+produces different bytes from the same source — see
+[CONTRIBUTING.md](CONTRIBUTING.md#which-tools-build-the-committed-hashes).
+
 ```bash
 make test-contracts    # the Rust suites, including the negative-auth tests
 make build-contracts   # the release WASM the committed hashes come from
+make verify-wasm       # rebuild and compare to the committed hashes (CI runs this)
 make test-deploy       # prove those hashes are on testnet (needs network)
 ```
 
